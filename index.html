@@ -193,7 +193,7 @@ const kids=S.asms.map(()=>[]), roots=[];
 S.asms.forEach((a,i)=>a.p>=0?kids[a.p].push(i):roots.push(i));
 const under=i=>[i,...kids[i].flatMap(under)];
 const count=i=>S.bodies.filter(b=>under(i).includes(b.a)).length;
-const boxes=[], base=n=>n.replace(/\s*\(\d+\)$/,'');
+const boxes=[], base=n=>n.replace(/(\s*\((\d+|[A-Za-z0-9]+_v5)\))+$/,'');
 function parts(i,li){
   const by=new Map();
   S.bodies.forEach(b=>{if(b.a===i){const k=base(b.n);by.has(k)?by.get(k).push(b):by.set(k,[b])}});
