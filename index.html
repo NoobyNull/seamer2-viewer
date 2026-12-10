@@ -192,12 +192,14 @@ const V=new THREE.Vector3();
 S.bodies.forEach(b=>{if(b.a<0)return;V.set(0,0,0).applyMatrix4(b.M);V.copy(geos[b.p].boundingSphere.center).applyMatrix4(b.M);asmC[b.a].s.add(V);asmC[b.a].n++});
 const off=asmC.map(c=>c.n?c.s.divideScalar(c.n).sub(center):new THREE.Vector3());
 
-// head lift: the head turns about Y and moves in XZ, each actuator turns about its tower pin.
+// head lift: the head turns about Y and moves in XZ. Each strut (gas spring, actuator) spans a fixed tower pin
+// and a pin on the head: both halves aim along that line, the cylinder stays on pFix, the rod on pHead, so it telescopes.
 // S.anim holds those values on a grid of infeed x outfeed lift (in), fitted from SolidCraft and keyed
 // into the Mitcad motion study; between grid points they are interpolated bilinearly.
-const A=S.anim, HM=new THREE.Matrix4(), AM=(A?.acts||[]).map(()=>new THREE.Matrix4());
+const A=S.anim, HM=new THREE.Matrix4(), ST=(A?.struts||[]).map(s=>{const F=new THREE.Vector3(...s.pFix),H=new THREE.Vector3(...s.pHead);
+  return{F,H,d0:H.clone().sub(F).normalize(),C:new THREE.Matrix4(),R:new THREE.Matrix4()}});
 let lift=[0,0];
-if(A){A.head.forEach(i=>S.bodies[i].mv=HM);A.acts.forEach((a,k)=>S.bodies[a.i].mv=AM[k])}
+if(A){A.head.forEach(i=>S.bodies[i].mv=HM);(A.struts||[]).forEach((s,k)=>{s.cyl.forEach(i=>S.bodies[i].mv=ST[k].C);s.rod.forEach(i=>S.bodies[i].mv=ST[k].R)})}
 function kin(a,b){
   const G=A.grid,n=G.length,cell=v=>{v=Math.min(Math.max(v,G[0]),G[n-1]);const i=Math.min(Math.floor((v-G[0])/(G[1]-G[0])),n-2);return[i,(v-G[i])/(G[i+1]-G[i])]};
   const [i,fa]=cell(a),[j,fb]=cell(b),g=(p,q)=>A.v[p*n+q];
@@ -207,8 +209,11 @@ function pose(){
   if(!A)return;
   const v=kin(...lift),c=Math.cos(v[0]),s=Math.sin(v[0]);
   HM.set(c,0,s,v[1], 0,1,0,0, -s,0,c,v[2], 0,0,0,1);
-  A.acts.forEach((a,k)=>{const c=Math.cos(v[3+k]),s=Math.sin(v[3+k]),[x,,z]=a.p;
-    AM[k].set(c,0,s,x-(c*x+s*z), 0,1,0,0, -s,0,c,z-(-s*x+c*z), 0,0,0,1)});
+  const q=new THREE.Quaternion(),Q=new THREE.Vector3(),o=new THREE.Vector3();
+  ST.forEach(s=>{
+    Q.copy(s.H).applyMatrix4(HM); q.setFromUnitVectors(s.d0,o.copy(Q).sub(s.F).normalize());
+    s.C.makeRotationFromQuaternion(q).setPosition(o.copy(s.F).applyQuaternion(q).negate().add(s.F));
+    s.R.makeRotationFromQuaternion(q).setPosition(o.copy(s.H).applyQuaternion(q).negate().add(Q))});
 }
 function place(){
   const k=+$('#ex').value*1.2;
