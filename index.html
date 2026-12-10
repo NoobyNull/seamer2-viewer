@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Seamer 2</title>
 <link rel="icon" href="data:,">
-<meta name="description" content="Interactive 3D CAD model of the seamer, second version (seam bonder v5b): 316 bodies, browsable by assembly, with head lift animation, explode and section views.">
+<meta name="description" content="Interactive 3D CAD model of the seamer, second version (seam bonder v5c), with fabrication drawings, cut list, assembly instructions, head lift animation, explode and section views.">
 <style>
 :root{--bg:#eef0f2;--panel:#ffffffee;--ink:#1c2126;--mute:#5d6873;--line:#d5dade;--accent:#0b6bcb;--gap:12px;--r:10px;--panel-w:300px;--solid:#fff;--flip:450ms;--fly:700ms;--card-h:52dvh;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 @media (prefers-color-scheme:dark){:root{--bg:#15181b;--panel:#1e2327ee;--ink:#e8ecef;--mute:#9aa6b1;--line:#333b42;--accent:#5aa9f5;--solid:#1e2327}}
@@ -26,6 +26,10 @@ h1{font-size:16px;margin:0}
 .anim[hidden]{display:none}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
 button,select{font:inherit;font-size:12px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer}
+.docs a,#id a{font-size:12px;color:var(--accent);text-decoration:none;border:1px solid var(--line);border-radius:6px;padding:4px 8px;display:inline-block}
+.docs a:hover,#id a:hover{border-color:var(--accent)}
+.docs[hidden],#id[hidden]{display:none}
+.mobile .docs a,.mobile #id a{padding:8px 12px;font-size:14px}
 button:hover{border-color:var(--accent)}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 #flip,.face{display:contents}
@@ -87,16 +91,17 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
  <header><div><h1>Seamer 2</h1><div id="sub"></div></div><button id="menu" aria-expanded="false">Controls</button></header>
  <div id="tools">
   <div class="seg" role="group" aria-label="Camera views">
-   <button data-v="1,-1,.7">Iso</button><button data-v="0,-1,0">Front</button><button data-v="1,0,0">Side</button><button data-v="0,0,1">Top</button><button data-v="-1,1,-.6">Under</button>
+   <button data-v="-1,1,.7">Iso</button><button data-v="-1,0,0">Front</button><button data-v="0,1,0">Side</button><button data-v="0,0,1">Top</button><button data-v="-1,1,-.6">Under</button>
   </div>
   <div class="anim" hidden>
-   <div class="row"><label for="lin">Infeed lift</label><input id="lin" type="range" min="0" max="1.6" step="0.01" value="0"><output id="lino">0.00 in</output></div>
-   <div class="row"><label for="lout">Outfeed lift</label><input id="lout" type="range" min="0" max="1.6" step="0.01" value="0"><output id="louto">0.00 in</output></div>
+   <div class="row"><label for="lin" id="linl">Infeed lift</label><input id="lin" type="range" min="0" max="1.6" step="0.01" value="0"><output id="lino">0.00 in</output></div>
+   <div class="row" id="loutr"><label for="lout">Outfeed lift</label><input id="lout" type="range" min="0" max="1.6" step="0.01" value="0"><output id="louto">0.00 in</output></div>
    <div class="row"><button id="play" aria-pressed="false">Play</button><input id="tl" type="range" min="0" max="1" step="0.001" value="0" aria-label="Lift cycle time"><output id="tlo">0.0 s</output></div>
   </div>
   <div class="row"><label for="ex">Explode</label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
   <div class="row"><label for="sec">Section</label><input id="sec" type="range" min="0" max="1" step="0.002" value="1"><select id="ax" aria-label="Section axis"><option value="1">Y</option><option value="0">X</option><option value="2">Z</option></select></div>
   <div class="seg"><button id="all">Show all</button></div>
+  <div class="seg docs" id="docs" hidden><a data-d="sheets/seam-bonder-v5c-shop-book.pdf">Shop book</a><a data-d="sheets/seam-bonder-v5c-complete-set.pdf">All drawings</a><select id="kit" aria-label="Download anvil kit STEP files"><option value="">Kit STEP files</option><option>1.5m</option><option>2m</option><option>2.5m</option><option>3m</option><option>4m</option></select></div>
   <button id="toparts">Parts list</button>
  </div>
 </section>
@@ -107,7 +112,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 </section>
 </div>
 </aside>
-<div id="info" class="panel" aria-live="polite"><button class="x" aria-label="Close">×</button><h2></h2><p id="ia"></p><p id="is"></p><p id="im"></p><div class="seg" style="margin-top:8px;align-items:center;gap:12px"><label class="vis"><input id="vis" type="checkbox" checked>Visible</label><button id="iso">Isolate assembly</button></div></div>
+<div id="info" class="panel" aria-live="polite"><button class="x" aria-label="Close">×</button><h2></h2><p id="ia"></p><p id="is"></p><p id="im"></p><p id="id" hidden><a>Open drawing</a></p><div class="seg" style="margin-top:8px;align-items:center;gap:12px"><label class="vis"><input id="vis" type="checkbox" checked>Visible</label><button id="iso">Isolate assembly</button></div></div>
 <div id="hint" class="panel">Drag to orbit · right-drag to pan · scroll to zoom · click a part · Play runs the head lift</div>
 <div id="load" role="status">Loading model…</div>
 <script type="module">
@@ -122,6 +127,7 @@ const OS=navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navig
 const setMode=()=>document.documentElement.classList.toggle('mobile',OS||matchMedia('(max-width:720px)').matches);
 const isMobile=()=>document.documentElement.classList.contains('mobile');
 setMode();
+let FILES='';  // where the drawings live: next to the page locally, else the same commit as the model
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fail=e=>{$('#load').textContent='The model failed to load: '+e.message;console.error(e)};
 
@@ -134,6 +140,7 @@ async function load(){
   }
   const sha=await fetch(`https://api.github.com/repos/${REPO}/commits/main`).then(r=>r.ok?r.json():null).then(j=>j?.sha).catch(()=>null);
   const BASE=`https://cdn.jsdelivr.net/gh/${REPO}@${sha||'main'}/`;  // rate-limited lookup: @main, can lag up to 12 h
+  FILES=BASE;
   const [scene,buf]=await Promise.all([
     fetch(BASE+'scene.json').then(r=>{if(!r.ok)throw Error('scene.json '+r.status);return r.json()}),
     fetch(BASE+'model.dat').then(r=>{if(!r.ok)throw Error('model.dat '+r.status);return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()})]);
@@ -175,6 +182,7 @@ controls.addEventListener('change',()=>dirty=true);
 const clip=new THREE.Plane(new THREE.Vector3(0,-1,0),hi.y+1);
 const mat=new THREE.MeshStandardMaterial({metalness:.35,roughness:.55,side:THREE.DoubleSide,clippingPlanes:[clip]});
 const geos=decode(S,bytes);
+const clear=mat.clone();Object.assign(clear,{transparent:true,opacity:.22,depthWrite:false,clippingPlanes:[clip]});  // polycarbonate guards
 
 // bodies -> instanced meshes
 const col=new THREE.Color(), M=new THREE.Matrix4(), ZERO=new THREE.Matrix4().makeScale(0,0,0);
@@ -183,7 +191,7 @@ S.bodies.forEach((b,i)=>{b.i=i;b.k=groups[b.p].length;groups[b.p].push(b);b.on=t
   const m=b.m;b.M=new THREE.Matrix4().set(m[0],m[1],m[2],m[9],m[3],m[4],m[5],m[10],m[6],m[7],m[8],m[11],0,0,0,1);
   b.col=new THREE.Color().setRGB(...b.c,THREE.SRGBColorSpace)});
 const meshes=geos.map((g,p)=>{
-  const im=new THREE.InstancedMesh(g,mat,groups[p].length);im.frustumCulled=false;im.userData.b=groups[p];
+  const im=new THREE.InstancedMesh(g,S.protos[p].t?clear:mat,groups[p].length);im.frustumCulled=false;im.userData.b=groups[p];
   groups[p].forEach(b=>{im.setColorAt(b.k,b.col);b.im=im});world.add(im);return im});
 
 // explode: every assembly moves out from the model centre along its own centroid
@@ -274,7 +282,7 @@ $('#all').onclick=()=>{boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>b.hi
 // views, section, explode
 function fit(dir){
   const d=dir.clone().normalize(), s=diag/2/Math.tan(camera.fov*Math.PI/360)*(camera.aspect<1?1/camera.aspect:1);
-  tween=null;controls.target.copy(center);camera.position.copy(center).addScaledVector(d,s*.8);controls.update();dirty=true;
+  tween=null;controls.target.copy(center);camera.position.copy(center).addScaledVector(d,s*.95);controls.update();dirty=true;
 }
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>fit(new THREE.Vector3(...b.dataset.v.split(',').map(Number))));
 function section(){
@@ -293,11 +301,17 @@ function play(on){playing=on;$('#play').textContent=on?'Pause':'Play';$('#play')
   if(on){if(tNow>=DUR-.01)tNow=0;t0=performance.now()-tNow*1000}}
 if(A){
   document.querySelector('.anim').hidden=false;
-  const hand=()=>{play(false);setLift(+$('#lin').value,+$('#lout').value)};
+  if(A.level){$('#loutr').style.display='none';$('#linl').textContent='Head lift';$('#lin').max=$('#lout').max=A.level}  // v5c: the head rises level
+  const hand=()=>{play(false);setLift(+$('#lin').value,+$(A.level?'#lin':'#lout').value)};
   $('#lin').oninput=hand;$('#lout').oninput=hand;
   $('#tl').oninput=e=>{play(false);seek(+e.target.value*DUR)};
   $('#play').onclick=()=>play(!playing);
 }
+
+// drawings: the page and its files come from the same commit
+function doc(a,f){a.href=FILES+f;a.target='_blank';a.rel='noopener'}
+if(Object.values(S.specs).some(s=>s.d)){$('#docs').hidden=false;document.querySelectorAll('#docs a').forEach(a=>doc(a,a.dataset.d));
+  $('#kit').onchange=e=>{const v=e.target.value;if(v){const a=document.createElement('a');a.href=FILES+`kits/kit-${v}.zip`;a.click()}e.target.value=''}}
 
 // pick
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),info=$('#info');let sel=[],down=null,tween=null;
@@ -317,6 +331,7 @@ function select(list){
   $('#vis').checked=!b.hid;
   info.querySelector('h2').textContent=k+(list.length>1?' ×'+list.length:'');
   $('#ia').textContent=b.a>=0?S.asms[b.a].n:'';$('#is').textContent=sp?.s||'';$('#im').textContent=sp?.m&&sp.m!=='-'?'Material: '+sp.m:'';
+  $('#id').hidden=!sp?.d;if(sp?.d)doc($('#id a'),sp.d);
 }
 function locate(list){
   list.forEach(b=>{b.hid=false;for(let a=b.a;a>=0;a=S.asms[a].p)boxes[a].checked=true});
@@ -354,9 +369,11 @@ $('#tofront').onclick=()=>card('front');
 $('#sub').textContent=`${S.bodies.length.toLocaleString()} bodies · ${(size.x/IN).toFixed(0)} × ${(size.y/IN).toFixed(0)} × ${(size.z/IN).toFixed(0)} in${sha?' · '+sha.slice(0,7):''}`;
 
 let dirty=true;
-function resize(){setMode();card(face);const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();dirty=true}
+function resize(){setMode();card(face);const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;
+  if(isMobile())camera.clearViewOffset();else camera.setViewOffset(w,h,-$('#side').offsetWidth/2,0,w,h);  // centre the model beside the panel
+  camera.updateProjectionMatrix();dirty=true}
 addEventListener('resize',resize);resize();
-place();section();fit(new THREE.Vector3(1,-1,.7));
+place();section();fit(new THREE.Vector3(-1,1,.7));  // operator corner: infeed is -X, operator side +Y
 {const h=location.hash.match(/lift=([\d.]+),([\d.]+)/),v=location.hash.match(/view=([-\d.]+),([-\d.]+),([-\d.]+)/);  // #lift=1.6,0.15&view=0,-1,0
   const tm=location.hash.match(/[#&]t=([\d.]+)/);if(A&&tm)seek(+tm[1]);
   if(A&&h)setLift(+h[1],+h[2]);if(v)fit(new THREE.Vector3(+v[1],+v[2],+v[3]))}
