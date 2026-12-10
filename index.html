@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Seamer 2</title>
 <link rel="icon" href="data:,">
-<meta name="description" content="Interactive 3D CAD model of the seamer, second version (seam bonder v5): 311 bodies, browsable by assembly, with explode and section views.">
+<meta name="description" content="Interactive 3D CAD model of the seamer, second version (seam bonder v5): 318 bodies, browsable by assembly, with head lift animation, explode and section views.">
 <style>
 :root{--bg:#eef0f2;--panel:#ffffffee;--ink:#1c2126;--mute:#5d6873;--line:#d5dade;--accent:#0b6bcb;--gap:12px;--r:10px;--panel-w:300px;--solid:#fff;--flip:450ms;--fly:700ms;--card-h:52dvh;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 @media (prefers-color-scheme:dark){:root{--bg:#15181b;--panel:#1e2327ee;--ink:#e8ecef;--mute:#9aa6b1;--line:#333b42;--accent:#5aa9f5;--solid:#1e2327}}
@@ -20,8 +20,10 @@ h1{font-size:16px;margin:0}
 #sub{color:var(--mute);font-size:12px}
 #tools{padding:var(--gap);border-bottom:1px solid var(--line);display:grid;gap:8px}
 .row{display:flex;align-items:center;gap:8px}
-.row label{flex:0 0 58px;color:var(--mute);font-size:12px}
+.row label{flex:0 0 74px;color:var(--mute);font-size:12px}
 .row input[type=range]{flex:1;min-width:0;accent-color:var(--accent)}
+.row output{flex:0 0 46px;color:var(--mute);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.anim[hidden]{display:none}
 .seg{display:flex;gap:4px;flex-wrap:wrap}
 button,select{font:inherit;font-size:12px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:6px;padding:4px 8px;cursor:pointer}
 button:hover{border-color:var(--accent)}
@@ -87,6 +89,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
   <div class="seg" role="group" aria-label="Camera views">
    <button data-v="1,-1,.7">Iso</button><button data-v="0,-1,0">Front</button><button data-v="1,0,0">Side</button><button data-v="0,0,1">Top</button><button data-v="-1,1,-.6">Under</button>
   </div>
+  <div class="anim" hidden>
+   <div class="row"><label for="lin">Infeed lift</label><input id="lin" type="range" min="0" max="1.6" step="0.01" value="0"><output id="lino">0.00 in</output></div>
+   <div class="row"><label for="lout">Outfeed lift</label><input id="lout" type="range" min="0" max="1.6" step="0.01" value="0"><output id="louto">0.00 in</output></div>
+   <div class="row"><button id="play" aria-pressed="false">Play</button><input id="tl" type="range" min="0" max="1" step="0.001" value="0" aria-label="Lift cycle time"><output id="tlo">0.0 s</output></div>
+  </div>
   <div class="row"><label for="ex">Explode</label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
   <div class="row"><label for="sec">Section</label><input id="sec" type="range" min="0" max="1" step="0.002" value="1"><select id="ax" aria-label="Section axis"><option value="1">Y</option><option value="0">X</option><option value="2">Z</option></select></div>
   <div class="seg"><button id="all">Show all</button></div>
@@ -101,7 +108,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 </div>
 </aside>
 <div id="info" class="panel" aria-live="polite"><button class="x" aria-label="Close">×</button><h2></h2><p id="ia"></p><p id="is"></p><p id="im"></p><div class="seg" style="margin-top:8px;align-items:center;gap:12px"><label class="vis"><input id="vis" type="checkbox" checked>Visible</label><button id="iso">Isolate assembly</button></div></div>
-<div id="hint" class="panel">Drag to orbit · right-drag to pan · scroll to zoom · click a part</div>
+<div id="hint" class="panel">Drag to orbit · right-drag to pan · scroll to zoom · click a part · Play runs the head lift</div>
 <div id="load" role="status">Loading model…</div>
 <script type="module">
 import * as THREE from 'three';
@@ -120,6 +127,11 @@ const fail=e=>{$('#load').textContent='The model failed to load: '+e.message;con
 
 // always the newest commit on main; pinning to its sha keeps mesh and scene a matching pair
 async function load(){
+  if(/^(localhost|127\.)/.test(location.hostname)){  // a local checkout previews its own files
+    const [scene,buf]=await Promise.all([fetch('scene.json').then(r=>r.json()),
+      fetch('model.dat').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]);
+    return {scene,bytes:new Uint8Array(buf),sha:null};
+  }
   const sha=await fetch(`https://api.github.com/repos/${REPO}/commits/main`).then(r=>r.ok?r.json():null).then(j=>j?.sha).catch(()=>null);
   const BASE=`https://cdn.jsdelivr.net/gh/${REPO}@${sha||'main'}/`;  // rate-limited lookup: @main, can lag up to 12 h
   const [scene,buf]=await Promise.all([
@@ -179,11 +191,30 @@ const asmC=S.asms.map(()=>({s:new THREE.Vector3(),n:0}));
 const V=new THREE.Vector3();
 S.bodies.forEach(b=>{if(b.a<0)return;V.set(0,0,0).applyMatrix4(b.M);V.copy(geos[b.p].boundingSphere.center).applyMatrix4(b.M);asmC[b.a].s.add(V);asmC[b.a].n++});
 const off=asmC.map(c=>c.n?c.s.divideScalar(c.n).sub(center):new THREE.Vector3());
+
+// head lift: the head turns about Y and moves in XZ, each actuator turns about its tower pin.
+// S.anim holds those values on a grid of infeed x outfeed lift (in), fitted from SolidCraft and keyed
+// into the Mitcad motion study; between grid points they are interpolated bilinearly.
+const A=S.anim, HM=new THREE.Matrix4(), AM=(A?.acts||[]).map(()=>new THREE.Matrix4());
+let lift=[0,0];
+if(A){A.head.forEach(i=>S.bodies[i].mv=HM);A.acts.forEach((a,k)=>S.bodies[a.i].mv=AM[k])}
+function kin(a,b){
+  const G=A.grid,n=G.length,cell=v=>{v=Math.min(Math.max(v,G[0]),G[n-1]);const i=Math.min(Math.floor((v-G[0])/(G[1]-G[0])),n-2);return[i,(v-G[i])/(G[i+1]-G[i])]};
+  const [i,fa]=cell(a),[j,fb]=cell(b),g=(p,q)=>A.v[p*n+q];
+  return g(i,j).map((_,k)=>(1-fa)*(1-fb)*g(i,j)[k]+fa*(1-fb)*g(i+1,j)[k]+(1-fa)*fb*g(i,j+1)[k]+fa*fb*g(i+1,j+1)[k]);
+}
+function pose(){
+  if(!A)return;
+  const v=kin(...lift),c=Math.cos(v[0]),s=Math.sin(v[0]);
+  HM.set(c,0,s,v[1], 0,1,0,0, -s,0,c,v[2], 0,0,0,1);
+  A.acts.forEach((a,k)=>{const c=Math.cos(v[3+k]),s=Math.sin(v[3+k]),[x,,z]=a.p;
+    AM[k].set(c,0,s,x-(c*x+s*z), 0,1,0,0, -s,0,c,z-(-s*x+c*z), 0,0,0,1)});
+}
 function place(){
   const k=+$('#ex').value*1.2;
   S.bodies.forEach(b=>{
     if(!b.on){b.im.setMatrixAt(b.k,ZERO);return}
-    M.copy(b.M); if(k&&b.a>=0){const o=off[b.a];M.elements[12]+=o.x*k;M.elements[13]+=o.y*k;M.elements[14]+=o.z*k}
+    M.copy(b.M); if(b.mv)M.premultiply(b.mv); if(k&&b.a>=0){const o=off[b.a];M.elements[12]+=o.x*k;M.elements[13]+=o.y*k;M.elements[14]+=o.z*k}
     b.im.setMatrixAt(b.k,M)});
   meshes.forEach(m=>m.instanceMatrix.needsUpdate=true); mark(); dirty=true;
 }
@@ -247,6 +278,22 @@ function section(){
 }
 $('#sec').oninput=section;$('#ax').onchange=section;$('#ex').oninput=place;
 
+// lift cycle: the Mitcad study's sequence (open infeed, open outfeed, level lift), eased between poses
+const SEQ=A?.seq||[],DUR=SEQ.reduce((t,s)=>t+s[0],0);let playing=false,t0=0,tNow=0;
+function cycle(t){let a=0,b=0;for(const [d,a1,b1] of SEQ){if(t<=d){const u=t/d,e=u*u*(3-2*u);return[a+(a1-a)*e,b+(b1-b)*e]}t-=d;a=a1;b=b1}return[a,b]}
+function setLift(a,b){lift=[a,b];$('#lin').value=a;$('#lout').value=b;
+  $('#lino').textContent=a.toFixed(2)+' in';$('#louto').textContent=b.toFixed(2)+' in';pose();place()}
+function seek(t){tNow=t;$('#tl').value=t/DUR;$('#tlo').textContent=t.toFixed(1)+' s';setLift(...cycle(t))}
+function play(on){playing=on;$('#play').textContent=on?'Pause':'Play';$('#play').setAttribute('aria-pressed',on);
+  if(on){if(tNow>=DUR-.01)tNow=0;t0=performance.now()-tNow*1000}}
+if(A){
+  document.querySelector('.anim').hidden=false;
+  const hand=()=>{play(false);setLift(+$('#lin').value,+$('#lout').value)};
+  $('#lin').oninput=hand;$('#lout').oninput=hand;
+  $('#tl').oninput=e=>{play(false);seek(+e.target.value*DUR)};
+  $('#play').onclick=()=>play(!playing);
+}
+
 // pick
 const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),info=$('#info');let sel=[],down=null,tween=null;
 const FLIP=parseFloat(css('--flip')),FLY=matchMedia('(prefers-reduced-motion:reduce)').matches?0:parseFloat(css('--fly'));
@@ -305,9 +352,13 @@ let dirty=true;
 function resize(){setMode();card(face);const w=innerWidth,h=innerHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();dirty=true}
 addEventListener('resize',resize);resize();
 place();section();fit(new THREE.Vector3(1,-1,.7));
+{const h=location.hash.match(/lift=([\d.]+),([\d.]+)/),v=location.hash.match(/view=([-\d.]+),([-\d.]+),([-\d.]+)/);  // #lift=1.6,0.15&view=0,-1,0
+  const tm=location.hash.match(/[#&]t=([\d.]+)/);if(A&&tm)seek(+tm[1]);
+  if(A&&h)setLift(+h[1],+h[2]);if(v)fit(new THREE.Vector3(+v[1],+v[2],+v[3]))}
 $('#load').remove();
-window.__viewer={S,camera,meshes,select,isolate};
+window.__viewer={S,camera,meshes,select,isolate,seek,setLift,get lift(){return lift}};
 renderer.setAnimationLoop(now=>{
+  if(playing){const t=(now-t0)/1000;if(t>=DUR){seek(DUR);play(false)}else seek(t)}
   if(tween){const k=FLY?Math.min(1,(now-tween.s)/FLY):1,e=k*k*(3-2*k);
     camera.position.lerpVectors(tween.p0,tween.p1,e);controls.target.lerpVectors(tween.t0,tween.t1,e);dirty=true;if(k===1)tween=null}
   controls.update();if(dirty){dirty=false;renderer.render(world,camera)}});
