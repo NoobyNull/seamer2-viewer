@@ -114,7 +114,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
    <div class="row" id="loutr"><label for="lout">Outfeed lift</label><input id="lout" type="range" min="0" max="1.6" step="0.01" value="0"><output id="louto">0.00 in</output></div>
    <div class="row"><button id="play" aria-pressed="false">Play</button><input id="tl" type="range" min="0" max="1" step="0.001" value="0" aria-label="Lift cycle time"><output id="tlo">0.0 s</output></div>
   </div>
-  <div class="row"><label for="ex">Explode</label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
+  <div class="row"><label for="ex">Explode up</label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
+  <div class="row"><label for="exo">Explode out</label><input id="exo" type="range" min="0" max="1" step="0.01" value="0"></div>
   <div class="row"><label for="sec">Section</label><input id="sec" type="range" min="0" max="1" step="0.002" value="1"><select id="ax" aria-label="Section axis"><option value="1">Y</option><option value="0">X</option><option value="2">Z</option></select></div>
   <div class="seg"><button id="all">Show all</button><button id="asm" hidden>Assemble, step by step</button></div>
   <div class="seg docs" id="docs" hidden><a data-d="sheets/seam-bonder-v5c-shop-book.pdf">Shop book</a><a data-d="sheets/seam-bonder-v5c-complete-set.pdf">All drawings</a><select id="kit" aria-label="Download anvil kit STEP files"><option value="">Kit STEP files</option><option>1.5m</option><option>2m</option><option>2.5m</option><option>3m</option><option>4m</option></select></div>
@@ -211,7 +212,7 @@ const meshes=geos.map((g,p)=>{
   const im=new THREE.InstancedMesh(g,S.protos[p].t?clear:mat,groups[p].length);im.frustumCulled=false;im.userData.b=groups[p];
   groups[p].forEach(b=>{im.setColorAt(b.k,b.col);b.im=im});world.add(im);return im});
 
-// explode: every assembly moves out from the model centre along its own centroid
+// explode: two separate moves, straight up by height above the base, and straight out sideways from the centre line
 const asmC=S.asms.map(()=>({s:new THREE.Vector3(),n:0}));
 const V=new THREE.Vector3();
 S.bodies.forEach(b=>{if(b.a<0)return;V.set(0,0,0).applyMatrix4(b.M);V.copy(geos[b.p].boundingSphere.center).applyMatrix4(b.M);asmC[b.a].s.add(V);asmC[b.a].n++});
@@ -241,10 +242,10 @@ function pose(){
     s.R.makeRotationFromQuaternion(q).setPosition(o.copy(s.H).applyQuaternion(q).negate().add(Q))});
 }
 function place(){
-  const k=+$('#ex').value*1.2;
+  const ku=+$('#ex').value*1.2,ko=+$('#exo').value*1.2;
   S.bodies.forEach(b=>{
     if(!b.on){b.im.setMatrixAt(b.k,ZERO);return}
-    M.copy(b.M); if(b.mv)M.premultiply(b.mv); if(k&&b.a>=0){const o=off[b.a];M.elements[12]+=o.x*k;M.elements[13]+=o.y*k;M.elements[14]+=o.z*k}
+    M.copy(b.M); if(b.mv)M.premultiply(b.mv); if((ku||ko)&&b.a>=0){const o=off[b.a];M.elements[12]+=o.x*ko;M.elements[13]+=o.y*ko;M.elements[14]+=(o.z+size.z*.5)*ku}
     b.im.setMatrixAt(b.k,M)});
   meshes.forEach(m=>m.instanceMatrix.needsUpdate=true); mark(); dirty=true;
 }
@@ -306,7 +307,7 @@ function section(){
   const a=+$('#ax').value,t=+$('#sec').value,n=[0,0,0];n[a]=-1;
   clip.normal.fromArray(n);clip.constant=t>=1?diag*4:lo.getComponent(a)+size.getComponent(a)*t;dirty=true;
 }
-$('#sec').oninput=section;$('#ax').onchange=section;$('#ex').oninput=place;
+$('#sec').oninput=section;$('#ax').onchange=section;$('#ex').oninput=place;$('#exo').oninput=place;
 
 // lift cycle: the Mitcad study's sequence (open infeed, open outfeed, level lift), eased between poses
 const SEQ=A?.seq||[],DUR=SEQ.reduce((t,s)=>t+s[0],0);let playing=false,t0=0,tNow=0;
@@ -402,7 +403,7 @@ function step(i){
   gi=i;document.documentElement.classList.toggle('guiding',i>=0);$('#guide').classList.toggle('on',i>=0);
   gx.children.forEach(m=>m.geometry.dispose());gx.clear();
   if(i<0){S.bodies.forEach(b=>b.hid=false);boxes.forEach(c=>c.checked=true);apply();select([]);history.replaceState(null,'',location.pathname);return}
-  const s=GD.steps[i];if(A)setLift(0,0);if(+$('#ex').value){$('#ex').value=0}
+  const s=GD.steps[i];if(A)setLift(0,0);$('#ex').value=0;$('#exo').value=0;
   if(+$('#sec').value<1){$('#sec').value=1;section()}
   boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>{const f=first[b.no];b.hid=!b.no||(f!==undefined&&f>s.n&&!s.parts.includes(b.no))});apply();
   const fresh=s.parts.filter(n=>first[n]===s.n),cur=S.bodies.filter(b=>(fresh.length?fresh:s.parts).includes(b.no));select(cur);info.classList.remove('on');
