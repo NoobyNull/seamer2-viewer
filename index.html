@@ -423,7 +423,11 @@ function step(i){
   $('#gh').textContent=`Step ${s.n} of ${GD.steps.length}`;$('#gs').value=s.n;$('#gsec').textContent=s.sec+(s.sheet?' · sheet '+s.sheet:'');
   const link=x=>esc(x).replace(/(?<![\d.])\b([1-7]\d\d)\b/g,(m,n)=>foc.includes(n)?`<button data-no="${n}" title="${esc(nameOf(n))}">${n}</button>`:m);
   $('#gt').innerHTML=s.text.split(/(?<=[.!?])\s+(?=[A-Z0-9(])/).map(x=>`<li>${link(x)}</li>`).join('');  // one action per line
-  $('#gt').querySelectorAll('button').forEach(e=>e.onclick=()=>{select(byNo(e.dataset.no));frame(byNo(e.dataset.no),[])});
+  // hover or focus a part number: that part lights up on the model; leave it and the step's own highlight comes back
+  $('#gt').querySelectorAll('button').forEach(e=>{e.onclick=()=>{select(byNo(e.dataset.no));frame(byNo(e.dataset.no),[])};
+    const on=()=>{const l=byNo(e.dataset.no);l.forEach(b=>{if(b.hid){b.hid=false;b.peek=true}});if(l.some(b=>b.peek))apply();select(l);info.classList.remove('on')};
+    const off=()=>{const p=S.bodies.filter(b=>b.peek);p.forEach(b=>{b.hid=true;b.peek=false});if(p.length)apply();select(cur);info.classList.remove('on')};
+    e.onmouseenter=on;e.onfocus=on;e.onmouseleave=off;e.onblur=off});
   const by={};s.screws.forEach(k=>{const x=GD.screws[k],key=`${x.l}, ${x.a} to ${x.b}`;by[key]=(by[key]||0)+1});
   let h='';
   if(s.screws.length)h+=`<div class="sec"><span class="key" style="background:#e8590c"></span>Flat head screws, on their axes</div><ul>${Object.entries(by).map(([k,q])=>`<li>${q}× ${esc(k)}</li>`).join('')}</ul>`;
