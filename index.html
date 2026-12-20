@@ -405,12 +405,17 @@ function step(i){
   if(i<0){S.bodies.forEach(b=>b.hid=false);boxes.forEach(c=>c.checked=true);apply();select([]);history.replaceState(null,'',location.pathname);return}
   const s=GD.steps[i];if(A)setLift(0,0);$('#ex').value=0;$('#exo').value=0;
   if(+$('#sec').value<1){$('#sec').value=1;section()}
-  boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>{const f=first[b.no];b.hid=!b.no||(f!==undefined&&f>s.n&&!s.parts.includes(b.no))});apply();
-  const fresh=s.parts.filter(n=>first[n]===s.n),cur=S.bodies.filter(b=>(fresh.length?fresh:s.parts).includes(b.no));select(cur);info.classList.remove('on');
+  // a step that names no part shows what it works on (s.show, from guide.py); '*' is the whole machine.
+  // parts not yet installed are shown on their own, as on the bench
+  const foc=s.parts.length?s.parts:(s.show||[]).filter(x=>x!=='*'),whole=!s.parts.length&&(s.show||[]).includes('*');
+  const bench=foc.length&&foc.every(n=>!(first[n]<=s.n));
+  boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>{const f=first[b.no];
+    b.hid=!b.no||(bench?!foc.includes(b.no):!whole&&f!==undefined&&f>s.n&&!foc.includes(b.no))});apply();
+  const fresh=s.parts.filter(n=>first[n]===s.n),cur=S.bodies.filter(b=>(fresh.length?fresh:foc).includes(b.no));select(cur);info.classList.remove('on');
   s.joints.forEach(k=>{const j=GD.joints[k],c=new THREE.Color(KC[j.label]);byNo(j.a).forEach(b=>{b.im.setColorAt(b.k,c);b.im.instanceColor.needsUpdate=true;hl.children.filter(m=>m.userData.b===b).forEach(m=>hl.remove(m))})});
   const pts=s.screws.map(k=>axis(GD.screws[k]));
   $('#gh').textContent=`Step ${s.n} of ${GD.steps.length}`;$('#gs').value=s.n;$('#gsec').textContent=s.sec+(s.sheet?' · sheet '+s.sheet:'');
-  $('#gt').innerHTML=esc(s.text).replace(/(?<![\d.])\b([1-7]\d\d)\b/g,(m,n)=>s.parts.includes(n)?`<button data-no="${n}" title="${esc(nameOf(n))}">${n}</button>`:m);
+  $('#gt').innerHTML=esc(s.text).replace(/(?<![\d.])\b([1-7]\d\d)\b/g,(m,n)=>foc.includes(n)?`<button data-no="${n}" title="${esc(nameOf(n))}">${n}</button>`:m);
   $('#gt').querySelectorAll('button').forEach(e=>e.onclick=()=>{select(byNo(e.dataset.no));frame(byNo(e.dataset.no),[])});
   const by={};s.screws.forEach(k=>{const x=GD.screws[k],key=`${x.l}, ${x.a} to ${x.b}`;by[key]=(by[key]||0)+1});
   let h='';
@@ -419,8 +424,8 @@ function step(i){
   $('#gj').innerHTML=h;
   const d=$('#gd');d.innerHTML='';
   if(s.sheet&&GD.sheets.includes(s.sheet)){const a=Object.assign(document.createElement('a'),{textContent:'Sheet '+s.sheet});doc(a,`sheets/${s.sheet}.pdf`);d.append(a)}
-  s.parts.forEach(n=>{const sp=S.specs[nameOf(n)];if(sp?.d){const a=Object.assign(document.createElement('a'),{textContent:n+' drawing',title:nameOf(n)});doc(a,sp.d);d.append(a)}});
-  frame(cur,pts);history.replaceState(null,'',`#step=${s.n}`);dirty=true;
+  foc.forEach(n=>{const sp=S.specs[nameOf(n)];if(sp?.d){const a=Object.assign(document.createElement('a'),{textContent:n+' drawing',title:nameOf(n)});doc(a,sp.d);d.append(a)}});
+  frame(cur.length?cur:S.bodies.filter(b=>b.on),pts);history.replaceState(null,'',`#step=${s.n}`);dirty=true;
 }
 function cardSteps(no){
   const e=$('#ist');e.innerHTML='';if(!GD||!no)return;
