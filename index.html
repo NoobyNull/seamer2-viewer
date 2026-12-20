@@ -79,6 +79,21 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .mobile .parts summary{padding:6px 0}
 .mobile #info{left:var(--gap);right:var(--gap);bottom:auto;top:var(--gap);width:auto}
 .mobile #hint{display:none}
+#guide{right:var(--gap);top:var(--gap);width:360px;max-height:calc(100dvh - 2*var(--gap));padding:var(--gap);display:none;overflow:auto}
+#guide.on{display:block}
+#guide .top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+#guide .top h2{flex:1;font-size:14px;margin:0}
+#guide .sec{color:var(--mute);font-size:12px}
+#guide .txt{margin:6px 0;font-size:13px}
+#guide .txt button{padding:0 4px;font-size:12px;border-color:var(--accent);color:var(--accent)}
+#guide ul{margin:4px 0;padding-left:18px;font-size:12px}
+#guide li{margin:2px 0}
+#guide .key{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#guide .docs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#guide input[type=range]{width:100%;accent-color:var(--accent)}
+#info #ist button{padding:0 5px;margin:0 2px 2px 0;font-size:12px}
+.guiding #hint{display:none}
+.mobile #guide{left:var(--gap);right:var(--gap);width:auto;top:var(--gap);max-height:38dvh}
 @media (prefers-reduced-motion:reduce){.mobile #flip{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
@@ -100,7 +115,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
   </div>
   <div class="row"><label for="ex">Explode</label><input id="ex" type="range" min="0" max="1" step="0.01" value="0"></div>
   <div class="row"><label for="sec">Section</label><input id="sec" type="range" min="0" max="1" step="0.002" value="1"><select id="ax" aria-label="Section axis"><option value="1">Y</option><option value="0">X</option><option value="2">Z</option></select></div>
-  <div class="seg"><button id="all">Show all</button></div>
+  <div class="seg"><button id="all">Show all</button><button id="asm" hidden>Assemble, step by step</button></div>
   <div class="seg docs" id="docs" hidden><a data-d="sheets/seam-bonder-v5c-shop-book.pdf">Shop book</a><a data-d="sheets/seam-bonder-v5c-complete-set.pdf">All drawings</a><select id="kit" aria-label="Download anvil kit STEP files"><option value="">Kit STEP files</option><option>1.5m</option><option>2m</option><option>2.5m</option><option>3m</option><option>4m</option></select></div>
   <button id="toparts">Parts list</button>
  </div>
@@ -112,7 +127,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 </section>
 </div>
 </aside>
-<div id="info" class="panel" aria-live="polite"><button class="x" aria-label="Close">×</button><h2></h2><p id="ia"></p><p id="is"></p><p id="im"></p><p id="id" hidden><a>Open drawing</a></p><div class="seg" style="margin-top:8px;align-items:center;gap:12px"><label class="vis"><input id="vis" type="checkbox" checked>Visible</label><button id="iso">Isolate assembly</button></div></div>
+<div id="info" class="panel" aria-live="polite"><button class="x" aria-label="Close">×</button><h2></h2><p id="ia"></p><p id="is"></p><p id="im"></p><p id="id" hidden><a>Open drawing</a></p><p id="ist"></p><div class="seg" style="margin-top:8px;align-items:center;gap:12px"><label class="vis"><input id="vis" type="checkbox" checked>Visible</label><button id="iso">Isolate assembly</button></div></div>
+<div id="guide" class="panel" aria-live="polite"><div class="top"><button id="gprev" aria-label="Previous step">‹</button><h2 id="gh"></h2><button id="gnext" aria-label="Next step">›</button><button id="gx" aria-label="Close the assembly guide">×</button></div><input id="gs" type="range" min="1" step="1" aria-label="Assembly step"><div class="sec" id="gsec"></div><p class="txt" id="gt"></p><div id="gj"></div><div class="docs" id="gd"></div></div>
 <div id="hint" class="panel">Drag to orbit · right-drag to pan · scroll to zoom · click a part · Play runs the head lift</div>
 <div id="load" role="status">Loading model…</div>
 <script type="module">
@@ -277,7 +293,7 @@ $('#find').oninput=e=>{
   document.querySelectorAll('.parts').forEach(d=>d.open=q?!!d.querySelector('li:not([hidden])'):isMobile());
   document.querySelectorAll('#tree>ul li:has(>.item)').forEach(l=>l.hidden=!!q&&!l.querySelector('.pt:not([hidden]),li:not([hidden]) .pt'));
 };
-$('#all').onclick=()=>{boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>b.hid=false);$('#vis').checked=true;apply()};
+$('#all').onclick=()=>{if(gi>=0)step(-1);boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>b.hid=false);$('#vis').checked=true;apply()};
 
 // views, section, explode
 function fit(dir){
@@ -332,6 +348,7 @@ function select(list){
   info.querySelector('h2').textContent=k+(list.length>1?' ×'+list.length:'');
   $('#ia').textContent=b.a>=0?S.asms[b.a].n:'';$('#is').textContent=sp?.s||'';$('#im').textContent=sp?.m&&sp.m!=='-'?'Material: '+sp.m:'';
   $('#id').hidden=!sp?.d;if(sp?.d)doc($('#id a'),sp.d);
+  cardSteps(b.no);
 }
 function locate(list){
   list.forEach(b=>{b.hid=false;for(let a=b.a;a>=0;a=S.asms[a].p)boxes[a].checked=true});
@@ -357,6 +374,67 @@ el.addEventListener('pointerup',e=>{
   select(hit?[hit.object.userData.b[hit.instanceId]]:[]);
 });
 
+// assembly guide: each step shows what is already built, lights up the parts it installs, draws its screws on their axes
+// and colours its bonded parts. Steps, screws and joints come from v5c/guide.py, the same table as the drawings.
+const GD=S.guide,first={},KC={BOND:'#2e9e5b',STICK:'#8b5cf6',GREASE:'#d9a21b',PRESS:'#6b7785',THREAD:'#d0453a'};
+S.bodies.forEach(b=>b.no=(b.n.match(/^(\d{3}) /)||[])[1]);
+const byNo=no=>S.bodies.filter(b=>b.no===no);
+const nameOf=no=>Object.keys(S.specs).find(k=>k.startsWith(no+' '))||no;
+const gx=new THREE.Group();world.add(gx);let gi=-1;
+const scrMat=new THREE.MeshBasicMaterial({color:0xe8590c,depthTest:false,transparent:true,opacity:.9}),dotMat=scrMat.clone();
+function frame(list,pts){
+  const box=new THREE.Box3(),one=new THREE.Box3(),sp=new THREE.Sphere();
+  list.forEach(b=>{b.im.getMatrixAt(b.k,M);box.union(sp.copy(geos[b.p].boundingSphere).applyMatrix4(M).getBoundingBox(one))});
+  pts.forEach(p=>box.expandByPoint(p));if(box.isEmpty())return;
+  const c=box.getCenter(new THREE.Vector3()),r=Math.max(box.getSize(new THREE.Vector3()).length()/2,diag*.14);
+  const dist=r/Math.sin(camera.fov*Math.PI/360)*1.4/Math.min(1,camera.aspect),dir=camera.position.clone().sub(controls.target).normalize();
+  tween={p0:camera.position.clone(),t0:controls.target.clone(),p1:c.clone().addScaledVector(dir,dist),t1:c,s:performance.now()};
+}
+function axis(s){  // the screw's path: from 1.5 in outside the countersink to the bottom of its thread
+  const d=new THREE.Vector3(...s.d).normalize(),p=new THREE.Vector3(...s.p),a=p.clone().addScaledVector(d,-1.5*IN),b=p.clone().addScaledVector(d,s.L-1.5*IN);
+  const g=new THREE.CylinderGeometry(1.1,1.1,a.distanceTo(b),8),m=new THREE.Mesh(g,scrMat);
+  m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d);m.renderOrder=2;gx.add(m);
+  const o=new THREE.Mesh(new THREE.SphereGeometry(3,12,8),dotMat);o.position.copy(p);o.renderOrder=2;gx.add(o);return p;
+}
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function step(i){
+  gi=i;document.documentElement.classList.toggle('guiding',i>=0);$('#guide').classList.toggle('on',i>=0);
+  gx.children.forEach(m=>m.geometry.dispose());gx.clear();
+  if(i<0){S.bodies.forEach(b=>b.hid=false);boxes.forEach(c=>c.checked=true);apply();select([]);history.replaceState(null,'',location.pathname);return}
+  const s=GD.steps[i];if(A)setLift(0,0);if(+$('#ex').value){$('#ex').value=0}
+  if(+$('#sec').value<1){$('#sec').value=1;section()}
+  boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>{const f=first[b.no];b.hid=!b.no||(f!==undefined&&f>s.n)});apply();
+  const fresh=s.parts.filter(n=>first[n]===s.n),cur=S.bodies.filter(b=>(fresh.length?fresh:s.parts).includes(b.no));select(cur);info.classList.remove('on');
+  s.joints.forEach(k=>{const j=GD.joints[k],c=new THREE.Color(KC[j.label]);byNo(j.a).forEach(b=>{b.im.setColorAt(b.k,c);b.im.instanceColor.needsUpdate=true;hl.children.filter(m=>m.userData.b===b).forEach(m=>hl.remove(m))})});
+  const pts=s.screws.map(k=>axis(GD.screws[k]));
+  $('#gh').textContent=`Step ${s.n} of ${GD.steps.length}`;$('#gs').value=s.n;$('#gsec').textContent=s.sec+(s.sheet?' · sheet '+s.sheet:'');
+  $('#gt').innerHTML=esc(s.text).replace(/(?<![\d.])\b([1-7]\d\d)\b/g,(m,n)=>s.parts.includes(n)?`<button data-no="${n}" title="${esc(nameOf(n))}">${n}</button>`:m);
+  $('#gt').querySelectorAll('button').forEach(e=>e.onclick=()=>{select(byNo(e.dataset.no));frame(byNo(e.dataset.no),[])});
+  const by={};s.screws.forEach(k=>{const x=GD.screws[k],key=`${x.l}, ${x.a} to ${x.b}`;by[key]=(by[key]||0)+1});
+  let h='';
+  if(s.screws.length)h+=`<div class="sec"><span class="key" style="background:#e8590c"></span>Flat head screws, on their axes</div><ul>${Object.entries(by).map(([k,q])=>`<li>${q}× ${esc(k)}</li>`).join('')}</ul>`;
+  if(s.joints.length)h+=`<div class="sec">Joints</div><ul>${s.joints.map(k=>{const j=GD.joints[k];return`<li><span class="key" style="background:${KC[j.label]}"></span>${j.label}${j.agent.startsWith(j.label)?'':' '+esc(j.agent)}: ${j.a} to ${j.b}, ${esc(j.note)}</li>`}).join('')}</ul>`;
+  $('#gj').innerHTML=h;
+  const d=$('#gd');d.innerHTML='';
+  if(s.sheet&&GD.sheets.includes(s.sheet)){const a=Object.assign(document.createElement('a'),{textContent:'Sheet '+s.sheet});doc(a,`sheets/${s.sheet}.pdf`);d.append(a)}
+  s.parts.forEach(n=>{const sp=S.specs[nameOf(n)];if(sp?.d){const a=Object.assign(document.createElement('a'),{textContent:n+' drawing',title:nameOf(n)});doc(a,sp.d);d.append(a)}});
+  frame(cur,pts);history.replaceState(null,'',`#step=${s.n}`);dirty=true;
+}
+function cardSteps(no){
+  const e=$('#ist');e.innerHTML='';if(!GD||!no)return;
+  const st=GD.used[no]||[],sc=GD.screws.filter(x=>x.a===no||x.b===no).length,jt=GD.joints.filter(j=>j.a===no||j.b===no);
+  if(st.length){e.append('Assembly steps: ');st.forEach(n=>{const b=Object.assign(document.createElement('button'),{textContent:n});b.onclick=()=>step(n-1);e.append(b)})}
+  const t=[sc?`${sc} screw hole${sc>1?'s':''}`:'',...jt.map(j=>`${j.label.toLowerCase()} ${j.a===no?'to':'from'} ${j.a===no?j.b:j.a} (${j.agent.toLowerCase()})`)].filter(Boolean).join(' · ');
+  if(t)e.append(Object.assign(document.createElement('div'),{textContent:t}));
+}
+if(GD){
+  Object.assign(first,GD.first||{});if(!GD.first)GD.steps.forEach(s=>s.parts.forEach(p=>first[p]??=s.n));
+  $('#asm').hidden=false;$('#gs').max=GD.steps.length;
+  $('#asm').onclick=()=>{step(Math.max(gi,0));if(isMobile())card('shut')};
+  $('#gprev').onclick=()=>step(Math.max(gi-1,0));$('#gnext').onclick=()=>step(Math.min(gi+1,GD.steps.length-1));
+  $('#gs').oninput=e=>step(+e.target.value-1);$('#gx').onclick=()=>step(-1);
+  addEventListener('keydown',e=>{if(gi<0||e.target.matches('input[type=search]'))return;if(e.key==='ArrowRight')$('#gnext').click();if(e.key==='ArrowLeft')$('#gprev').click();if(e.key==='Escape')step(-1)});
+}
 let face='shut';
 function card(f){
   face=f;const c=$('#side').classList;c.toggle('shut',f==='shut');c.toggle('back',f==='back');
@@ -376,9 +454,10 @@ addEventListener('resize',resize);resize();
 place();section();fit(new THREE.Vector3(-1,1,.7));  // operator corner: infeed is -X, operator side +Y
 {const h=location.hash.match(/lift=([\d.]+),([\d.]+)/),v=location.hash.match(/view=([-\d.]+),([-\d.]+),([-\d.]+)/);  // #lift=1.6,0.15&view=0,-1,0
   const tm=location.hash.match(/[#&]t=([\d.]+)/);if(A&&tm)seek(+tm[1]);
-  if(A&&h)setLift(+h[1],+h[2]);if(v)fit(new THREE.Vector3(+v[1],+v[2],+v[3]))}
+  if(A&&h)setLift(+h[1],+h[2]);if(v)fit(new THREE.Vector3(+v[1],+v[2],+v[3]))
+  const sm=location.hash.match(/step=(\d+)/);if(GD&&sm)step(Math.min(+sm[1],GD.steps.length)-1)}
 $('#load').remove();
-window.__viewer={S,camera,meshes,select,isolate,seek,setLift,get lift(){return lift}};
+window.__viewer={S,camera,meshes,select,isolate,seek,setLift,step,get lift(){return lift}};
 renderer.setAnimationLoop(now=>{
   if(playing){const t=(now-t0)/1000;if(t>=DUR){seek(DUR);play(false)}else seek(t)}
   if(tween){const k=FLY?Math.min(1,(now-tween.s)/FLY):1,e=k*k*(3-2*k);
