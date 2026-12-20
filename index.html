@@ -94,6 +94,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 #info #ist button{padding:0 5px;margin:0 2px 2px 0;font-size:12px}
 .guiding #hint{display:none}
 .mobile #guide{left:var(--gap);right:var(--gap);width:auto;top:var(--gap);max-height:38dvh}
+.mobile.guiding #info{top:calc(40dvh + var(--gap))}
 @media (prefers-reduced-motion:reduce){.mobile #flip{transition:none}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
@@ -403,7 +404,7 @@ function step(i){
   if(i<0){S.bodies.forEach(b=>b.hid=false);boxes.forEach(c=>c.checked=true);apply();select([]);history.replaceState(null,'',location.pathname);return}
   const s=GD.steps[i];if(A)setLift(0,0);if(+$('#ex').value){$('#ex').value=0}
   if(+$('#sec').value<1){$('#sec').value=1;section()}
-  boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>{const f=first[b.no];b.hid=!b.no||(f!==undefined&&f>s.n)});apply();
+  boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>{const f=first[b.no];b.hid=!b.no||(f!==undefined&&f>s.n&&!s.parts.includes(b.no))});apply();
   const fresh=s.parts.filter(n=>first[n]===s.n),cur=S.bodies.filter(b=>(fresh.length?fresh:s.parts).includes(b.no));select(cur);info.classList.remove('on');
   s.joints.forEach(k=>{const j=GD.joints[k],c=new THREE.Color(KC[j.label]);byNo(j.a).forEach(b=>{b.im.setColorAt(b.k,c);b.im.instanceColor.needsUpdate=true;hl.children.filter(m=>m.userData.b===b).forEach(m=>hl.remove(m))})});
   const pts=s.screws.map(k=>axis(GD.screws[k]));
