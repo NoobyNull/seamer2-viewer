@@ -84,7 +84,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 #guide .top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
 #guide .top h2{flex:1;font-size:14px;margin:0}
 #guide .sec{color:var(--mute);font-size:12px}
-#guide .txt{margin:6px 0;font-size:13px}
+#guide .txt{margin:6px 0;font-size:13px;padding-left:18px}
+#guide .txt li{margin:3px 0}
+#giso[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 #guide .txt button{padding:0 4px;font-size:12px;border-color:var(--accent);color:var(--accent)}
 #guide ul{margin:4px 0;padding-left:18px;font-size:12px}
 #guide li{margin:2px 0}
@@ -130,7 +132,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 </div>
 </aside>
 <div id="info" class="panel" aria-live="polite"><button class="x" aria-label="Close">×</button><h2></h2><p id="ia"></p><p id="is"></p><p id="im"></p><p id="id" hidden><a>Open drawing</a></p><p id="ist"></p><div class="seg" style="margin-top:8px;align-items:center;gap:12px"><label class="vis"><input id="vis" type="checkbox" checked>Visible</label><button id="iso">Isolate assembly</button></div></div>
-<div id="guide" class="panel" aria-live="polite"><div class="top"><button id="gprev" aria-label="Previous step">‹</button><h2 id="gh"></h2><button id="gnext" aria-label="Next step">›</button><button id="gx" aria-label="Close the assembly guide">×</button></div><input id="gs" type="range" min="1" step="1" aria-label="Assembly step"><div class="sec" id="gsec"></div><p class="txt" id="gt"></p><div id="gj"></div><div class="docs" id="gd"></div></div>
+<div id="guide" class="panel" aria-live="polite"><div class="top"><button id="gprev" aria-label="Previous step">‹</button><h2 id="gh"></h2><button id="gnext" aria-label="Next step">›</button><button id="gx" aria-label="Close the assembly guide">×</button></div><div class="top"><button id="giso" aria-pressed="false" title="Show only the parts this step works on">Isolate this step</button></div><input id="gs" type="range" min="1" step="1" aria-label="Assembly step"><div class="sec" id="gsec"></div><ul class="txt" id="gt"></ul><div id="gj"></div><div class="docs" id="gd"></div></div>
 <div id="hint" class="panel">Drag to orbit · right-drag to pan · scroll to zoom · click a part · Play runs the head lift</div>
 <div id="load" role="status">Loading model…</div>
 <script type="module">
@@ -382,7 +384,7 @@ const GD=S.guide,first={},KC={BOND:'#2e9e5b',STICK:'#8b5cf6',GREASE:'#d9a21b',PR
 S.bodies.forEach(b=>b.no=(b.n.match(/^(\d{3}) /)||[])[1]);
 const byNo=no=>S.bodies.filter(b=>b.no===no);
 const nameOf=no=>Object.keys(S.specs).find(k=>k.startsWith(no+' '))||no;
-const gx=new THREE.Group();world.add(gx);let gi=-1;
+const gx=new THREE.Group();world.add(gx);let gi=-1,giso=false;
 const scrMat=new THREE.MeshBasicMaterial({color:0xe8590c,depthTest:false,transparent:true,opacity:.9}),dotMat=scrMat.clone();
 function frame(list,pts){
   const box=new THREE.Box3(),one=new THREE.Box3(),sp=new THREE.Sphere();
@@ -410,12 +412,17 @@ function step(i){
   const foc=s.parts.length?s.parts:(s.show||[]).filter(x=>x!=='*'),whole=!s.parts.length&&(s.show||[]).includes('*');
   const bench=foc.length&&foc.every(n=>!(first[n]<=s.n));
   boxes.forEach(c=>c.checked=true);S.bodies.forEach(b=>{const f=first[b.no];
-    b.hid=!b.no||(bench?!foc.includes(b.no):!whole&&f!==undefined&&f>s.n&&!foc.includes(b.no))});apply();
+    b.hid=!b.no||(bench?!foc.includes(b.no):!whole&&f!==undefined&&f>s.n&&!foc.includes(b.no))});
+  if(giso&&foc.length){  // isolate: only this step's parts and what its screws and joints fix them to
+    const keep=new Set(foc);s.screws.forEach(k=>{keep.add(GD.screws[k].a);keep.add(GD.screws[k].b)});s.joints.forEach(k=>{keep.add(GD.joints[k].a);keep.add(GD.joints[k].b)});
+    S.bodies.forEach(b=>{if(!keep.has(b.no))b.hid=true})}
+  apply();
   const fresh=s.parts.filter(n=>first[n]===s.n),cur=S.bodies.filter(b=>(fresh.length?fresh:foc).includes(b.no));select(cur);info.classList.remove('on');
   s.joints.forEach(k=>{const j=GD.joints[k],c=new THREE.Color(KC[j.label]);byNo(j.a).forEach(b=>{b.im.setColorAt(b.k,c);b.im.instanceColor.needsUpdate=true;hl.children.filter(m=>m.userData.b===b).forEach(m=>hl.remove(m))})});
   const pts=s.screws.map(k=>axis(GD.screws[k]));
   $('#gh').textContent=`Step ${s.n} of ${GD.steps.length}`;$('#gs').value=s.n;$('#gsec').textContent=s.sec+(s.sheet?' · sheet '+s.sheet:'');
-  $('#gt').innerHTML=esc(s.text).replace(/(?<![\d.])\b([1-7]\d\d)\b/g,(m,n)=>foc.includes(n)?`<button data-no="${n}" title="${esc(nameOf(n))}">${n}</button>`:m);
+  const link=x=>esc(x).replace(/(?<![\d.])\b([1-7]\d\d)\b/g,(m,n)=>foc.includes(n)?`<button data-no="${n}" title="${esc(nameOf(n))}">${n}</button>`:m);
+  $('#gt').innerHTML=s.text.split(/(?<=[.!?])\s+(?=[A-Z0-9(])/).map(x=>`<li>${link(x)}</li>`).join('');  // one action per line
   $('#gt').querySelectorAll('button').forEach(e=>e.onclick=()=>{select(byNo(e.dataset.no));frame(byNo(e.dataset.no),[])});
   const by={};s.screws.forEach(k=>{const x=GD.screws[k],key=`${x.l}, ${x.a} to ${x.b}`;by[key]=(by[key]||0)+1});
   let h='';
@@ -440,6 +447,7 @@ if(GD){
   $('#asm').onclick=()=>{step(Math.max(gi,0));if(isMobile())card('shut')};
   $('#gprev').onclick=()=>step(Math.max(gi-1,0));$('#gnext').onclick=()=>step(Math.min(gi+1,GD.steps.length-1));
   $('#gs').oninput=e=>step(+e.target.value-1);$('#gx').onclick=()=>step(-1);
+  $('#giso').onclick=()=>{giso=!giso;$('#giso').setAttribute('aria-pressed',giso);$('#giso').textContent=giso?'Show the whole build':'Isolate this step';step(gi)};
   addEventListener('keydown',e=>{if(gi<0||e.target.matches('input[type=search]'))return;if(e.key==='ArrowRight')$('#gnext').click();if(e.key==='ArrowLeft')$('#gprev').click();if(e.key==='Escape')step(-1)});
 }
 let face='shut';
@@ -462,7 +470,7 @@ place();section();fit(new THREE.Vector3(-1,1,.7));  // operator corner: infeed i
 {const h=location.hash.match(/lift=([\d.]+),([\d.]+)/),v=location.hash.match(/view=([-\d.]+),([-\d.]+),([-\d.]+)/);  // #lift=1.6,0.15&view=0,-1,0
   const tm=location.hash.match(/[#&]t=([\d.]+)/);if(A&&tm)seek(+tm[1]);
   if(A&&h)setLift(+h[1],+h[2]);if(v)fit(new THREE.Vector3(+v[1],+v[2],+v[3]))
-  const sm=location.hash.match(/step=(\d+)/);if(GD&&sm)step(Math.min(+sm[1],GD.steps.length)-1)}
+  const sm=location.hash.match(/step=(\d+)/);if(GD&&/[#&]iso\b/.test(location.hash))$('#giso').click();if(GD&&sm)step(Math.min(+sm[1],GD.steps.length)-1)}
 $('#load').remove();
 window.__viewer={S,camera,meshes,select,isolate,seek,setLift,step,get lift(){return lift}};
 renderer.setAnimationLoop(now=>{
