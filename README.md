@@ -6,7 +6,7 @@ Page and data for https://seamer2.myminiapp.dev/. The page reads `model.dat`, `s
 - `sheets/`: shop book, complete drawing set, and one PDF per made part, named by part number.
 - `kits/`: STEP files for the parts that change with the dome size.
 
-Baked from `seamer_bonder_v5c.sc` (4 m anvil kit) with SolidCraft 0.59.0 by `seamer-cad/web/update_v5c.sh` (`--chord 0.1`, then parse / instance / `bake/v5c/pack_v5c.py`). Parts are named by drawing number.
+Baked from `seamer_bonder_v5d.sc` (4 m anvil kit) by `seamer-cad/web/update_v5d.sh` (`--chord 0.05`, then parse / instance / `bake/v5c/pack_v5c.py`). Parts are named by drawing number.
 
 ## Scene keys used by the page
 
